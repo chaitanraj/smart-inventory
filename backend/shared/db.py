@@ -8,5 +8,5 @@ DATABASE_URL = os.getenv(
     "postgresql+psycopg://inventory:inventory@localhost:5433/inventory",
 )
 
-engine = create_engine(DATABASE_URL)
+engine = create_engine(DATABASE_URL, echo=os.getenv("SQL_ECHO") == "1")
 SessionLocal = sessionmaker(bind=engine)
