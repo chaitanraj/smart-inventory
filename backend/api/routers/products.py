@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from api.deps import get_db
 from api.schemas import ProductIn, ProductOut
-from shared.models import Product
+from shared.models import Product, StockLevel, Warehouse
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -20,6 +20,11 @@ def create_product(body: ProductIn, db: Session = Depends(get_db)):
     product = Product(sku=body.sku, name=body.name)
     db.add(product)
     try:
+        db.flush()
+        db.add_all([
+            StockLevel(product_id=product.id, warehouse_id=warehouse_id, quantity=0, reorder_level=10)
+            for warehouse_id in db.scalars(select(Warehouse.id))
+        ])
         db.commit()
     except IntegrityError:
         db.rollback()
