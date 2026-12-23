@@ -1,3 +1,4 @@
+import argparse
 import random
 from datetime import datetime, timedelta, timezone
 
@@ -70,10 +71,18 @@ def simulate(row, now):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--if-empty", action="store_true")
+    args = parser.parse_args()
+
     random.seed(42)
     now = datetime.now(timezone.utc)
 
     with SessionLocal() as session:
+        if args.if_empty and session.scalar(select(Product.id).limit(1)) is not None:
+            print("Data exists, skipping seed")
+            return
+
         session.execute(text(
             "TRUNCATE products, warehouses, stock_levels, stock_movements, alerts "
             "RESTART IDENTITY CASCADE"
