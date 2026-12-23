@@ -2,7 +2,7 @@
 
 Inventory tracker for products across warehouses. You can record stock coming in and going out, see stock levels on a dashboard, and get alerts when something is low or running out fast. Screens update live for everyone who has the dashboard open.
 
-Stack: React (Vite) + FastAPI + PostgreSQL. Docker Compose for running everything.
+Stack: React (Vite) + FastAPI + PostgreSQL, with Prophet for a simple demand forecast. Docker Compose for running everything.
 
 ## How to run
 
@@ -35,7 +35,7 @@ Folders:
 backend/
   shared/       database connection and table models, used by both api and alerts
   api/          the API (routes in api/routers)
-  alerts/       the alert service (rules.py, service.py, main.py)
+  alerts/       the alert service (rules.py, service.py, forecast.py, main.py)
   migrations/   Alembic migrations
   seed.py       sample data
   concurrency_check.py
@@ -137,9 +137,19 @@ The alert logic is kept fully apart from the API:
 The rules:
 
 - Low stock: quantity is at or below the reorder level.
-- Fast depleting: at the average OUT per day over the last 7 days, the item runs out in under 3 days (quantity / daily average < 3).
+- Fast depleting: the units expected to go out in the next 3 days are more than what's left, so it may run out within 3 days.
 
 An alert is opened when a rule becomes true and resolved when it becomes false again, for example after a restock. There is only ever one open alert of each type per item.
+
+## Forecasting (Prophet)
+
+The "expected to go out in the next 3 days" number comes from a small Prophet forecast in alerts/forecast.py.
+
+- For each item in each warehouse it takes daily sales (OUT) for the 60 days before today, fits Prophet with a weekly pattern, and predicts 3 days, starting with today.
+- This can pick up a weekly pattern that a flat average misses, like higher sales on weekends.
+- It runs when the alert service starts and then about once a day, not on every sale. Each sale just compares the new quantity with the saved prediction, so normal checks stay fast. While the forecasts are being rebuilt, alert checks wait.
+- If an item has fewer than 14 days with sales in that period, or its forecast fails, it falls back to the 7-day average times 3, so one failed forecast doesn't stop alerts.
+- Each fast depleting alert says which method was used, "(prophet)" or "(7-day average)".
 
 ## Dashboard
 
@@ -153,7 +163,7 @@ I used WebSockets.
 
 With polling, every browser asks "anything new?" every few seconds. It is simple and works fine for a few users, but most requests come back with nothing, the load grows with the number of open tabs, and updates are still a few seconds late.
 
-With a WebSocket, each browser keeps one connection open and the server pushes a message only when something actually changes. Updates show up in about a second and nothing is wasted. The cost is that the server holds open connections and the client has to handle reconnecting.
+With a WebSocket, each browser keeps one connection open and the server pushes a message only when something actually changes. Updates show up in about a second, and there are no repeated requests while nothing changes. The cost is that the server holds open connections and the client has to handle reconnecting.
 
 A few choices that keep it simple and safe:
 
@@ -197,6 +207,7 @@ PASS
 - Products, warehouses, stock levels and movement history in Postgres with migrations and seed data
 - Recording IN and OUT movements, race-safe
 - Separate alert service for low stock and fast depleting items
+- Prophet forecast for the fast depleting rule, with a fallback
 - Live dashboard updates over WebSocket, with reconnect
 - Dashboard with summary, stock table, daily chart, movement form, alerts and recent movements, including loading and error states
 - Whole stack runs with one docker compose command
@@ -204,6 +215,9 @@ PASS
 ## Known limitations
 
 - The sample data is generated, not real.
+- The forecast is only a simple demo. It hasn't been checked for accuracy against real data or against simpler methods, and the forecasts are kept in memory, so they are rebuilt when the alert service restarts.
+- The forecast is slow to react to sudden jumps in sales. A jump today isn't seen until the next daily run, and for the two sample items with a recent spike it expects only about half of what the 7-day average does (both still raise an alert).
+- Prophet fits one model per item per warehouse, which took under a second each in a local test. Fine here, slow with thousands of items.
 - No login or user roles.
 - No editing or deleting of products and warehouses, no dashboard form to add them, and reorder levels can only be changed in the database.
 - Only one alert service should run at a time. Two could open the same alert twice, because the one-open-alert rule is enforced in code, not by the database.

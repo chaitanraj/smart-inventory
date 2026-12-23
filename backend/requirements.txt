@@ -4,3 +4,4 @@ alembic
 fastapi
 uvicorn[standard]
 httpx
+prophet
