@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "PowerShell(Set-Location e:\\\\smart-inventory\\\\backend; .\\\\.venv\\\\Scripts\\\\python.exe -m pip install -q --disable-pip-version-check -r requirements.txt; if \\($?\\) { .\\\\.venv\\\\Scripts\\\\python.exe -m compileall -q -x \"\\\\.venv\" .; \"compileall exit: $LASTEXITCODE\"; .\\\\.venv\\\\Scripts\\\\python.exe -c \"import api.main\"; \"import exit: $LASTEXITCODE\" })",
-      "Bash(cd /e/smart-inventory/backend && sed -n '/def notifies/,/def pipeline/p' .venv/Lib/site-packages/psycopg/connection.py)"
-    ]
-  }
-}
