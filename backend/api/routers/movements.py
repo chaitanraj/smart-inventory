@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from api.deps import get_db
@@ -62,6 +62,7 @@ def create_movement(body: MovementIn, db: Session = Depends(get_db)):
         movement = StockMovement(**body.model_dump())
         db.add(movement)
         db.flush()
+        db.execute(text("SELECT pg_notify('stock_changed', :id)"), {"id": str(stock.id)})
 
         return MovementCreated(
             **body.model_dump(),

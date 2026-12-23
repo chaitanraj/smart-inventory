@@ -1,9 +1,21 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routers import alerts, movements, products, stock, warehouses
+from api.realtime import listen_to_db
+from api.routers import alerts, movements, products, stock, warehouses, ws
 
-app = FastAPI(title="Smart Inventory API")
+
+@asynccontextmanager
+async def lifespan(app):
+    task = asyncio.create_task(listen_to_db())
+    yield
+    task.cancel()
+
+
+app = FastAPI(title="Smart Inventory API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -17,6 +29,7 @@ app.include_router(warehouses.router)
 app.include_router(stock.router)
 app.include_router(movements.router)
 app.include_router(alerts.router)
+app.include_router(ws.router)
 
 
 @app.get("/health")
